@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "70699628848",
+    "project_id": "gen-lang-client-0370320964",
+    "storage_bucket": "gen-lang-client-0370320964.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:70699628848:android:adda0844141a4a2d6730f5",
+        "android_client_info": {
+          "package_name": "com.ludoara.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "70699628848-5909ovco6q59undsct1viflq4irtghh8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ludoara.app",
+            "certificate_hash": "ea643515f0a3e99146628d3803c8658ae7508d66"
+          }
+        },
+        {
+          "client_id": "70699628848-crnon49td9dqb5o5j3l714aal9baccg7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDKmggwbTlQGCkekqy8OjCO-g7VZ-juK2Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "70699628848-crnon49td9dqb5o5j3l714aal9baccg7.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

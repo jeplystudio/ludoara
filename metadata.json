@@ -1,0 +1,5 @@
+{
+  "name": "Ludoara",
+  "description": "Ludoara - The ultimate Ludo experience. Play with friends and family worldwide. Developed by Ajay.",
+  "requestFramePermissions": ["microphone"]
+}

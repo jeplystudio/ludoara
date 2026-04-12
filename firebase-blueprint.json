@@ -1,0 +1,91 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile containing coins and stats",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "coins": { "type": "number" },
+        "diamonds": { "type": "number" },
+        "photoURL": { "type": "string" },
+        "customAvatar": { "type": "string" },
+        "authType": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "dailySpinCount": { "type": "number" },
+        "lastSpinDate": { "type": "string", "format": "date-time" },
+        "lastCheckinDate": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "displayName", "coins", "createdAt", "authType"]
+    },
+    "Room": {
+      "title": "Game Room",
+      "description": "Private game room for Ludo",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "code": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "entryFee": { "type": "number" },
+        "playerCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "players": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "name": { "type": "string" },
+              "photo": { "type": "string" },
+              "color": { "type": "string" },
+              "isAI": { "type": "boolean" }
+            }
+          }
+        },
+        "turn": { "type": "number" },
+        "diceValue": { "type": "number" },
+        "isDiceRolling": { "type": "boolean" },
+        "lastMove": { "type": "object" },
+        "winners": { "type": "array", "items": { "type": "string" } },
+        "isPaidOut": { "type": "boolean" },
+        "gameEndReason": { "type": "string" },
+        "gameState": { "type": "string" },
+        "gameData": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "creatorId", "entryFee", "playerCount", "status", "players", "createdAt", "turn", "isDiceRolling", "winners"]
+    },
+    "StoreAssets": {
+      "title": "Play Store Assets",
+      "description": "Assets for Play Store listing",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "screenshots": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/rooms/{roomId}": {
+      "schema": "Room",
+      "description": "Game room documents"
+    },
+    "/metadata/store_assets": {
+      "schema": "StoreAssets",
+      "description": "Play Store assets"
+    }
+  }
+}

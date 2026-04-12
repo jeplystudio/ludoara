@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ludoara</string>
+    <string name="title_activity_main">Ludoara</string>
+    <!--
+        YOUR_WEB_CLIENT_ID copy karo:
+        1. Firebase Console → Project Settings → General → Your Apps → Web App → Config
+           Ya
+        2. Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Client IDs
+           → "Web client (auto created by Google Service)" ka Client ID copy karo
+        
+        Format: XXXXXXXXXX-xxxxxxxx.apps.googleusercontent.com
+    -->
+    <string name="server_client_id">70699628848-crnon49td9dqb5o5j3l714aal9baccg7.apps.googleusercontent.com</string>
+</resources>
