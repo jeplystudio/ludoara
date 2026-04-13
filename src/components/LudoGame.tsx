@@ -6,25 +6,25 @@ import { auth, db } from '../firebase';
 import * as userService from '../services/firebase/userService';
 import * as gameService from '../services/firebase/gameService';
 import { PlayerColor, ChatMessage } from '../game/types';
-import { 
-  SOUNDS, 
-  START_INDICES, 
-  HOME_PATHS, 
-  SAFE_ZONES, 
-  STAR_CELLS, 
-  START_CELLS, 
-  AI_NAMES, 
+import {
+  SOUNDS,
+  START_INDICES,
+  HOME_PATHS,
+  SAFE_ZONES,
+  STAR_CELLS,
+  START_CELLS,
+  AI_NAMES,
   BOARD_PATH,
   colorMap
 } from '../game/constants';
-import { 
-  getAbsoluteIndex as getAbsoluteIndexUtil, 
-  getCoords as getCoordsUtil, 
-  getValidMoves as getValidMovesUtil, 
-  handleKill as handleKillUtil 
+import {
+  getAbsoluteIndex as getAbsoluteIndexUtil,
+  getCoords as getCoordsUtil,
+  getValidMoves as getValidMovesUtil,
+  handleKill as handleKillUtil
 } from '../game/utils';
-import { 
-  animateKill as animateKillEngine, 
+import {
+  animateKill as animateKillEngine,
   moveToken as moveTokenEngine,
   rollDice as rollDiceEngine,
   handleTimeout as handleTimeoutEngine,
@@ -103,16 +103,16 @@ const translations = {
   }
 };
 
-export const LudoGame: React.FC<LudoGameProps> = ({ 
-  mode, 
-  amount, 
-  userCoins, 
-  userColor, 
-  playerCount, 
-  displayName, 
+export const LudoGame: React.FC<LudoGameProps> = ({
+  mode,
+  amount,
+  userCoins,
+  userColor,
+  playerCount,
+  displayName,
   photoURL,
-  isSfxEnabled, 
-  setIsSfxEnabled, 
+  isSfxEnabled,
+  setIsSfxEnabled,
   isDiceRollEnabled,
   diceRollVolume,
   isKillSoundEnabled,
@@ -123,7 +123,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   winSoundVolume,
   isMusicEnabled,
   musicVolume,
-  isVibrationEnabled, 
+  isVibrationEnabled,
   isMicEnabled,
   setIsMicEnabled,
   gameSpeed,
@@ -131,7 +131,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   tokenStyle,
   roomId,
   initialRoomData,
-  onExit 
+  onExit
 }) => {
   const isOnline = useNetworkStatus();
   const t = translations[language as keyof typeof translations] || translations.en;
@@ -144,7 +144,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     const profiles: Record<string, any> = {};
     const colors: PlayerColor[] = ['red', 'blue', 'yellow', 'green'];
     const shuffledNames = [...AI_NAMES].sort(() => Math.random() - 0.5);
-    
+
     colors.forEach((color, index) => {
       // Local placeholder avatar if offline
       const avatarColor = colorMap[color].base.replace('#', '');
@@ -206,12 +206,13 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     if (type === 'kill' && !isKillSoundEnabled) return;
     if (type === 'move' && !isTokenMoveEnabled) return;
     if (type === 'win' && !isWinSoundEnabled) return;
-    
+
     const originalAudio = audioRefs.current[type];
     if (originalAudio) {
-      // For rapid sounds like 'move' or 'dice', clone the node so multiple instances can play overlapping/rapidly
-      const audio = (type === 'move' || type === 'dice') ? originalAudio.cloneNode(true) as HTMLAudioElement : originalAudio;
-      
+      // Do not clone audio nodes. By reusing the original audio node, rapid sounds like 'move' 
+      // will smoothly truncate overlapping tails and re-trigger with perfect CRISP timing exactly when called.
+      const audio = originalAudio;
+
       audio.currentTime = 0;
       if (type === 'dice') {
         audio.volume = diceRollVolume;
@@ -224,12 +225,20 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       } else {
         audio.volume = 1.0;
       }
-      
+
       audio.play().catch(e => console.log('SFX play failed:', e));
-      
+
       // If it's a clone, we don't need to keep it in refs, it will be GCed after play
     }
   }, [isSfxEnabled, isDiceRollEnabled, diceRollVolume, isKillSoundEnabled, killSoundVolume, isTokenMoveEnabled, tokenMoveVolume, isWinSoundEnabled, winSoundVolume]);
+
+  const stopSfx = useCallback((type: keyof typeof SOUNDS) => {
+    const audio = audioRefs.current[type];
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+  }, []);
 
   const [removedPlayers, setRemovedPlayers] = useState<PlayerColor[]>([]);
   const [roomData, setRoomData] = useState<any>(initialRoomData);
@@ -252,7 +261,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       // Swap assignedColor and userColor
       l2v[assignedColor] = userColor;
       l2v[userColor] = assignedColor;
-      
+
       v2l[userColor] = assignedColor;
       v2l[assignedColor] = userColor;
     }
@@ -263,7 +272,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   const activePlayers = useMemo(() => {
     const colors: PlayerColor[] = ['red', 'blue', 'yellow', 'green'];
     let initialActive: PlayerColor[] = [];
-    
+
     if (playerCount === 4) initialActive = colors;
     else if (playerCount === 2) {
       // In 2 player mode, we should show the user and whoever else is in the room
@@ -289,10 +298,10 @@ export const LudoGame: React.FC<LudoGameProps> = ({
 
     return initialActive.filter(p => !removedPlayers.includes(p));
   }, [userColor, playerCount, removedPlayers]);
-  
+
   const [diceValue, setDiceValue] = useState<number>(1);
   const [isRolling, setIsRolling] = useState(false);
-  const [turn, setTurn] = useState<PlayerColor>('red');
+  const [turn, setTurn] = useState<PlayerColor>(userColor);
   const [gameState, setGameState] = useState<'rolling' | 'moving' | 'finished'>('rolling');
   const [winner, setWinner] = useState<PlayerColor | null>(null);
   const [gameEndReason, setGameEndReason] = useState<string | null>(null);
@@ -323,7 +332,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
 
   const updateRoomState = useCallback(async (updates: any) => {
     if (!roomId || !isMultiplayer) return;
-    
+
     try {
       const roomRef = doc(db, 'rooms', roomId);
       const updatePayload: any = {};
@@ -337,7 +346,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       console.error('Failed to update room state:', error);
     }
   }, [roomId, isMultiplayer]);
-  
+
   // Firestore Room Sync
   useEffect(() => {
     if (!roomId || !isMultiplayer || !auth.currentUser) return;
@@ -355,7 +364,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
           const forfeitedColors: PlayerColor[] = data.players
             .filter((p: any) => p.isForfeited)
             .map((p: any) => p.color);
-          
+
           if (forfeitedColors.length > 0) {
             setRemovedPlayers(prev => {
               const newRemoved = [...prev];
@@ -412,7 +421,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
 
         if (data.gameData) {
           const remoteGameData = data.gameData;
-          
+
           // Only sync if it's not our turn
           if (data.turn !== assigned) {
             // Use functional updates to avoid stale closures and unnecessary re-renders
@@ -460,7 +469,8 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     return () => unsubscribe();
   }, [roomId, isMultiplayer, userColor, playerCount, isHost, winner]);
 
-  // Network Status Sync
+  // Network Status Sync — driven by `isOnline` from useNetworkStatus hook
+  // Works on both Web (browser events) and Android (Capacitor Network plugin)
   useEffect(() => {
     if (!roomId || !isMultiplayer || !auth.currentUser) return;
 
@@ -473,7 +483,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
           const data = roomDoc.data();
           const players = data.players || [];
           const playerIdx = players.findIndex((p: any) => p.uid === auth.currentUser?.uid);
-          
+
           if (playerIdx !== -1 && players[playerIdx].isOnline !== online) {
             const updatedPlayers = [...players];
             updatedPlayers[playerIdx] = { ...players[playerIdx], isOnline: online };
@@ -485,20 +495,9 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       }
     };
 
-    const handleOnline = () => updateStatus(true);
-    const handleOffline = () => updateStatus(false);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    // Initial status
-    updateStatus(navigator.onLine);
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, [roomId, isMultiplayer]);
+    // Sync current status whenever `isOnline` changes (from hook)
+    updateStatus(isOnline);
+  }, [roomId, isMultiplayer, isOnline]);
 
   useEffect(() => {
     if (roomId && isMultiplayer) {
@@ -525,10 +524,10 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       const handlePayout = async () => {
         if (!auth.currentUser) return;
         payoutDoneRef.current = true;
-        
+
         // Total pot is entry fee * number of players
         const winAmount = amount * playerCount;
-        
+
         try {
           const result = await gameService.payoutWinnerWithTransaction(roomId!, auth.currentUser.uid, winAmount);
           if (result?.success) {
@@ -546,7 +545,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   useEffect(() => {
     if (winner) {
       playSfx('win');
-      
+
       // Trigger multiple confetti bursts
       const duration = 5 * 1000;
       const animationEnd = Date.now() + duration;
@@ -554,7 +553,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
 
       const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 
-      const interval: any = setInterval(function() {
+      const interval: any = setInterval(function () {
         const timeLeft = animationEnd - Date.now();
 
         if (timeLeft <= 0) {
@@ -570,7 +569,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       return () => clearInterval(interval);
     }
   }, [winner, playSfx]);
-  
+
   // Chat State
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [playerMessages, setPlayerMessages] = useState<Record<PlayerColor, { text: string, timestamp: number } | null>>({
@@ -586,9 +585,9 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-  // Initialize Socket.io only if online and not in local/AI mode
+    // Initialize Socket.io only if online and not in local/AI mode
     const isOfflineMode = isVsAI || mode === 'LOCAL PLAY';
-    if (!isOfflineMode && navigator.onLine) {
+    if (!isOfflineMode && isOnline) {
       socketRef.current = io();
 
       socketRef.current.on('connect', () => {
@@ -636,12 +635,12 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     if (iconText) {
       const cost = costType === 'coins' ? 10 : 5;
       const currentCurrency = costType === 'coins' ? userCoins : 200; // Assuming 200 diamonds for now as per UI
-      
+
       if (currentCurrency < cost) {
         alert(`Not enough ${costType}!`);
         return;
       }
-      
+
       try {
         if (auth.currentUser) {
           const userRef = doc(db, 'users', auth.currentUser.uid);
@@ -678,11 +677,11 @@ export const LudoGame: React.FC<LudoGameProps> = ({
         return newMessages;
       });
     }
-    
+
     if (!iconText) setNewMessage('');
     setIsChatOpen(false);
   };
-  
+
   const [tokenPositions, setTokenPositions] = useState<Record<PlayerColor, number[]>>({
     red: [-1, -1, -1, -1],
     yellow: [-1, -1, -1, -1],
@@ -735,7 +734,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     removedPlayersRef.current = removedPlayers;
   }, [removedPlayers]);
 
-  const lastTimeoutRef = useRef<{turn: PlayerColor, time: number} | null>(null);
+  const lastTimeoutRef = useRef<{ turn: PlayerColor, time: number } | null>(null);
 
   const boardRotation = 0;
 
@@ -743,12 +742,12 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     // These slots are for the UI profiles OUTSIDE the rotating board
     // We always want the user at Bottom-Left (bl)
     // The other colors should follow the board's new orientation
-    
+
     if (userColor === 'red') return { bl: 'red', br: 'green', tr: 'yellow', tl: 'blue' };
     if (userColor === 'green') return { bl: 'green', br: 'yellow', tr: 'blue', tl: 'red' };
     if (userColor === 'yellow') return { bl: 'yellow', br: 'blue', tr: 'red', tl: 'green' };
     if (userColor === 'blue') return { bl: 'blue', br: 'red', tr: 'green', tl: 'yellow' };
-    
+
     return { bl: 'red', br: 'green', tr: 'yellow', tl: 'blue' };
   }, [userColor]);
 
@@ -787,10 +786,10 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   const remappedTurn = useMemo(() => logicalToVisual[turn], [turn, logicalToVisual]);
   const remappedWinner = useMemo(() => winner ? logicalToVisual[winner] : null, [winner, logicalToVisual]);
 
-  const { 
-    mappedStartCells, 
-    mappedHomePaths, 
-    mappedStartIndices 
+  const {
+    mappedStartCells,
+    mappedHomePaths,
+    mappedStartIndices
   } = useMemo(() => {
     const newSc: Record<PlayerColor, number[]> = { ...START_CELLS };
     const newHp: Record<PlayerColor, number[][]> = { ...HOME_PATHS };
@@ -801,28 +800,28 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     // br position is Green's original position
     // tr position is Yellow's original position
     // tl position is Blue's original position
-    
+
     const slots = profileSlots as Record<string, PlayerColor>;
-    
+
     newSc[slots.bl] = START_CELLS.red;
     newSc[slots.br] = START_CELLS.green;
     newSc[slots.tr] = START_CELLS.yellow;
     newSc[slots.tl] = START_CELLS.blue;
-    
+
     newHp[slots.bl] = HOME_PATHS.red;
     newHp[slots.br] = HOME_PATHS.green;
     newHp[slots.tr] = HOME_PATHS.yellow;
     newHp[slots.tl] = HOME_PATHS.blue;
-    
+
     newSi[slots.bl] = START_INDICES.red;
     newSi[slots.br] = START_INDICES.green;
     newSi[slots.tr] = START_INDICES.yellow;
     newSi[slots.tl] = START_INDICES.blue;
-    
-    return { 
-      mappedStartCells: newSc, 
-      mappedHomePaths: newHp, 
-      mappedStartIndices: newSi 
+
+    return {
+      mappedStartCells: newSc,
+      mappedHomePaths: newHp,
+      mappedStartIndices: newSi
     };
   }, [profileSlots]);
 
@@ -844,11 +843,11 @@ export const LudoGame: React.FC<LudoGameProps> = ({
 
   const animateKill = useCallback(async (killedPlayer: PlayerColor, killedIndices: number[]) => {
     return animateKillEngine(
-      killedPlayer, 
-      killedIndices, 
-      playSfx, 
-      vibrate, 
-      tokenPositionsRef, 
+      killedPlayer,
+      killedIndices,
+      playSfx,
+      vibrate,
+      tokenPositionsRef,
       setTokenPositions,
       setReturningTokens
     );
@@ -915,7 +914,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   // Turn Timer - Optimized to not restart on every state change
   useEffect(() => {
     if (gameState === 'finished' || winner) return;
-    
+
     const timer = setInterval(() => {
       setTurnTimer(prev => {
         if (prev <= 1) {
@@ -933,15 +932,15 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   useEffect(() => {
     setTurnTimer(30);
     setIsTransitioning(true);
-    
+
     const timer = setTimeout(() => {
-      setDiceValue(1); 
+      setDiceValue(1);
       setIsRolling(false);
       setIsTransitioning(false);
       // Clear AFTER transition so AI triggers fresh on the new turn
       aiActionRef.current = null;
     }, 400);
-    
+
     return () => clearTimeout(timer);
   }, [turn]);
 
@@ -954,6 +953,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       setIsRolling,
       gameSpeed,
       playSfx,
+      stopSfx,
       setDiceValue,
       tokenPositionsRef,
       turn,
@@ -967,7 +967,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       moveToken,
       isAITurn
     });
-  }, [isRolling, gameState, winner, vibrate, gameSpeed, playSfx, turn, getValidMoves, activePlayers, setTurn, setGameState, isMultiplayer, updateRoomState, assignedColor, moveToken, isAITurn]);
+  }, [isRolling, gameState, winner, vibrate, gameSpeed, playSfx, stopSfx, turn, getValidMoves, activePlayers, setTurn, setGameState, isMultiplayer, updateRoomState, assignedColor, moveToken, isAITurn]);
 
   useEffect(() => {
     return handleAIActionEngine({
@@ -986,7 +986,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       setGameState,
       isTransitioning
     });
-  }, [turn, shouldTriggerAI, gameState, isRolling, winner, getValidMoves, moveToken, assignedColor, rollDice, setGameState]);
+  }, [turn, shouldTriggerAI, gameState, isRolling, winner, getValidMoves, moveToken, assignedColor, rollDice, setGameState, isTransitioning, diceValue]);
 
   const onTokenClick = useCallback((visualColor: PlayerColor, tokenIdx: number) => {
     const color = visualToLogical[visualColor];
@@ -1000,17 +1000,18 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       tokenPositions,
       mode,
       userColor: assignedColor, // Use assignedColor for click authorization
-      moveToken
+      moveToken,
+      isTransitioning
     });
-  }, [turn, gameState, getValidMoves, diceValue, tokenPositions, mode, assignedColor, moveToken, visualToLogical]);
+  }, [turn, gameState, getValidMoves, diceValue, tokenPositions, mode, assignedColor, moveToken, visualToLogical, isTransitioning]);
 
   const renderToken = useCallback((visualColor: PlayerColor, tokenIdx: number, size: 'small' | 'large' = 'large') => {
     const color = visualToLogical[visualColor];
     const isCurrentTurn = turn === color && gameState === 'moving';
     const isValid = isCurrentTurn && getValidMoves(color, diceValue, tokenPositions[color]).includes(tokenIdx);
-    
+
     return (
-      <Token 
+      <Token
         color={visualColor}
         tokenIdx={tokenIdx}
         size={size}
@@ -1028,7 +1029,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     const color = visualToLogical[visualColor];
     const finishedTokens = tokenPositions[color].map((p, i) => p === 58 ? i : -1).filter(i => i !== -1);
     if (finishedTokens.length === 0) return null;
-    
+
     return (
       <div className="flex flex-wrap gap-1 items-center justify-center p-2 max-w-[60px]">
         {finishedTokens.map((tokenIdx) => (
@@ -1049,7 +1050,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       5: [0, 2, 4, 6, 8],
       6: [0, 2, 3, 5, 6, 8]
     };
-    
+
     return Array.from({ length: 9 }).map((_, i) => {
       const isVisible = value > 0 && dotPositions[value as keyof typeof dotPositions]?.includes(i);
       return (
@@ -1066,7 +1067,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
         ...prev,
         [lastMsg.senderColor]: { text: lastMsg.text, timestamp: lastMsg.timestamp }
       }));
-      
+
       // Clear after 5 seconds
       const timer = setTimeout(() => {
         setPlayerMessages(prev => ({
@@ -1090,7 +1091,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
         {[0, 1, 2, 3].map((idx) => (
           <div key={idx} className="flex items-center justify-center relative">
             {/* Base Slot */}
-            <div 
+            <div
               className="absolute inset-0 rounded-full border-2 border-white/20 shadow-inner"
               style={{ backgroundColor: `${colors.dark}33` }}
             />
@@ -1119,7 +1120,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
 
   const cellProperties = useMemo(() => {
     const map: Record<string, { bgColor: string, customStyle: React.CSSProperties, icon: React.ReactNode, isSafe: boolean }> = {};
-    
+
     for (let row = 0; row < 15; row++) {
       for (let col = 0; col < 15; col++) {
         const cellKey = `${col},${row}`;
@@ -1131,7 +1132,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
         (Object.keys(mappedHomePaths) as PlayerColor[]).forEach(color => {
           if (mappedHomePaths[color] && mappedHomePaths[color].some(c => c && c[0] === col && c[1] === row)) {
             const visualColor = logicalToVisual[color];
-            customStyle = { 
+            customStyle = {
               background: `linear-gradient(135deg, ${colorMap[visualColor].accent}, ${colorMap[visualColor].light}88)`,
               border: `1px solid ${colorMap[visualColor].base}44`
             };
@@ -1144,13 +1145,13 @@ export const LudoGame: React.FC<LudoGameProps> = ({
           const startCell = mappedStartCells[color];
           if (startCell && startCell[0] === col && startCell[1] === row) {
             const visualColor = logicalToVisual[color];
-            customStyle = { 
+            customStyle = {
               background: `linear-gradient(135deg, ${colorMap[visualColor].base}, ${colorMap[visualColor].dark})`,
               boxShadow: `inset 0 0 15px rgba(0,0,0,0.2)`,
               border: '2px solid white'
             };
             bgColor = '';
-            
+
             // Add arrow to start cell
             if (visualColor === 'yellow') icon = <ArrowDown size={14} className="text-white drop-shadow-md" />;
             if (visualColor === 'green') icon = <ArrowLeft size={14} className="text-white drop-shadow-md" />;
@@ -1164,7 +1165,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
         const isSafe = isStar || isStart;
 
         if (isStar) {
-          customStyle = { 
+          customStyle = {
             backgroundColor: '#f4f4f5',
             boxShadow: 'inset 0 0 10px rgba(0,0,0,0.05)'
           };
@@ -1185,27 +1186,27 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     const { bgColor, customStyle, icon, isSafe } = cellProperties[cellKey];
 
     return (
-      <div 
-        key={`${col}-${row}`} 
+      <div
+        key={`${col}-${row}`}
         className={`border-[0.5px] border-zinc-200 flex items-center justify-center relative ${bgColor} transition-colors duration-300`}
         style={customStyle}
       >
         {/* Safe Zone Highlight */}
         {isSafe && (
-          <div className="absolute inset-0 opacity-[0.08] pointer-events-none" 
-               style={{ 
-                 backgroundImage: 'radial-gradient(circle, currentColor 1px, transparent 1px)',
-                 backgroundSize: '4px 4px'
-               }} 
+          <div className="absolute inset-0 opacity-[0.08] pointer-events-none"
+            style={{
+              backgroundImage: 'radial-gradient(circle, currentColor 1px, transparent 1px)',
+              backgroundSize: '4px 4px'
+            }}
           />
         )}
-        
+
         {isSafe && (
           <div className="absolute inset-0 bg-white/40 blur-[2px] pointer-events-none" />
         )}
 
         {icon && <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">{icon}</div>}
-        
+
         {/* Tokens Container */}
         {tokens.length > 0 && (
           <div className="absolute inset-0 z-30 pointer-events-none flex items-center justify-center">
@@ -1230,10 +1231,10 @@ export const LudoGame: React.FC<LudoGameProps> = ({
                 }
 
                 return (
-                  <div 
-                    key={i} 
+                  <div
+                    key={i}
                     className="absolute flex items-center justify-center pointer-events-auto"
-                    style={{ 
+                    style={{
                       left,
                       top,
                       transform: 'translate(-50%, -50%)',
@@ -1258,8 +1259,8 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       if (gameState !== 'finished' && !winner && isMultiplayer && roomId && auth.currentUser) {
         // We can't await here, but we can try to send a beacon or just let the timeout handle it
         // Most browsers won't allow a full firestore update here, but we can try
-        gameService.forfeitPlayer(roomId, auth.currentUser.uid).catch(() => {});
-        
+        gameService.forfeitPlayer(roomId, auth.currentUser.uid).catch(() => { });
+
         // Standard warning
         e.preventDefault();
         e.returnValue = '';
@@ -1298,18 +1299,18 @@ export const LudoGame: React.FC<LudoGameProps> = ({
     const isRemoved = removedPlayers.includes(color);
     const isCurrentTurn = turn === color;
     const colors = colorMap[visualColor];
-    
+
     // Get player info from roomData if available
     const playerInfo = roomData?.players?.find((p: any) => p.color === color);
     const isAI = playerInfo?.isAI || (isVsAI && color !== assignedColor);
     const isMe = (playerInfo && playerInfo.uid === auth.currentUser?.uid) || (color === assignedColor && !playerInfo);
-    
+
     const defaultAvatar = `https://api.dicebear.com/7.x/avataaars/svg?seed=${visualColor}&backgroundColor=${colors.base.replace('#', '')}`;
     const localDefaultAvatar = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${colors.base}"/><text x="50" y="65" font-family="Arial" font-size="50" fill="white" text-anchor="middle">${visualColor.charAt(0).toUpperCase()}</text></svg>`)}`;
-    
+
     const playerPhoto = playerInfo?.photo || (isMe ? (photoURL || defaultAvatar) : (isAI ? aiProfiles[color].avatar : defaultAvatar));
     const playerName = playerInfo?.name || (isMe ? (displayName || `Player ${visualColor.toUpperCase()}`) : (isAI ? aiProfiles[color].name : `Player ${visualColor.toUpperCase()}`));
-    
+
     const isThinking = isAI && isCurrentTurn && !isRolling && gameState === 'rolling';
 
     // Filter out inactive slots in 2 and 3 player games
@@ -1354,7 +1355,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               className="absolute z-[200] bg-white text-zinc-900 px-2 py-1 rounded-xl shadow-xl border border-zinc-100 text-[9px] font-medium whitespace-nowrap max-w-[130px] truncate"
-              style={{ 
+              style={{
                 left: '50%',
                 transform: 'translateX(-50%)',
                 top: 'calc(100% + 4px)',
@@ -1366,13 +1367,13 @@ export const LudoGame: React.FC<LudoGameProps> = ({
           )}
         </AnimatePresence>
 
-        <div 
+        <div
           className={`relative flex items-center gap-3 p-1.5 rounded-2xl border-2 transition-all duration-500 ${isCurrentTurn ? `border-${color === 'yellow' ? 'amber' : color}-500 bg-${color === 'yellow' ? 'amber' : color}-500/20 shadow-[0_0_20px_rgba(255,255,255,0.15)]` : 'border-white/10 bg-white/5'} ${isRemoved ? 'opacity-30 grayscale' : ''}`}
         >
           {/* Timer Bar */}
           {isCurrentTurn && !winner && (
             <div className="absolute -top-1.5 left-1 right-1 h-1 bg-white/10 rounded-full overflow-hidden z-10">
-              <motion.div 
+              <motion.div
                 className={`h-full bg-${color === 'yellow' ? 'amber' : color}-500`}
                 initial={{ width: '100%' }}
                 animate={{ width: `${(turnTimer / 30) * 100}%` }}
@@ -1385,8 +1386,8 @@ export const LudoGame: React.FC<LudoGameProps> = ({
           <div className="flex flex-col items-center gap-1 min-w-[50px] sm:min-w-[65px]">
             <div className="relative flex items-center justify-center">
               <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl flex items-center justify-center shadow-lg overflow-hidden bg-zinc-800 ${isCurrentTurn ? 'ring-2 ring-white/50' : ''}`}>
-                <img 
-                  src={!isOnline && isAI ? aiProfiles[color].localAvatar : playerPhoto} 
+                <img
+                  src={!isOnline && isAI ? aiProfiles[color].localAvatar : playerPhoto}
                   alt={playerName}
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
@@ -1401,10 +1402,10 @@ export const LudoGame: React.FC<LudoGameProps> = ({
                   <X size={18} className="text-white" />
                 </div>
               )}
-              
+
               {/* Mic Icon */}
               {showMic && (
-                <button 
+                <button
                   onClick={async () => {
                     const newMicState = !isMicEnabled;
                     setIsMicEnabled(newMicState);
@@ -1413,9 +1414,8 @@ export const LudoGame: React.FC<LudoGameProps> = ({
                       await gameService.updateRoomSettings(roomId, { isMicEnabled: newMicState });
                     }
                   }}
-                  className={`absolute -bottom-1 -right-1 w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center shadow-md z-20 ${
-                    !isMicEnabled ? 'bg-rose-500' : 'bg-emerald-500'
-                  }`}
+                  className={`absolute -bottom-1 -right-1 w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center shadow-md z-20 ${!isMicEnabled ? 'bg-rose-500' : 'bg-emerald-500'
+                    }`}
                 >
                   {!isMicEnabled ? <MicOff size={10} className="text-white" /> : <Mic size={10} className="text-white" />}
                 </button>
@@ -1434,32 +1434,32 @@ export const LudoGame: React.FC<LudoGameProps> = ({
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={rollDice}
-                disabled={isRolling || isTransitioning || (gameState !== 'rolling') || ((!isVsAI && mode !== 'LOCAL PLAY') && !isOnline) || (isVsAI && turn !== assignedColor)}
+                disabled={isRolling || isTransitioning || (gameState !== 'rolling') || (isMultiplayer && !isOnline) || (isVsAI && turn !== assignedColor)}
                 className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-white flex items-center justify-center shadow-xl border border-zinc-200"
               >
                 <motion.div
-                  animate={isRolling ? { 
+                  animate={isRolling ? {
                     y: [0, -20, 0],
-                  } : { 
+                  } : {
                     y: 0
                   }}
-                  transition={isRolling ? { 
-                    duration: 0.4, 
+                  transition={isRolling ? {
+                    duration: 0.4,
                     repeat: Infinity,
                     ease: "easeInOut"
                   } : { type: "spring", stiffness: 400, damping: 20 }}
                   className="w-full h-full flex items-center justify-center"
                 >
                   <motion.div
-                    animate={isRolling ? { 
+                    animate={isRolling ? {
                       rotate: [0, 90, 180, 270, 360],
                       scale: [1, 1.1, 1],
-                    } : { 
+                    } : {
                       scale: [1.2, 1],
                       rotate: 0,
                     }}
-                    transition={isRolling ? { 
-                      duration: 0.2, 
+                    transition={isRolling ? {
+                      duration: 0.2,
                       repeat: Infinity,
                       ease: "linear"
                     } : { type: "spring", stiffness: 400, damping: 20 }}
@@ -1473,9 +1473,9 @@ export const LudoGame: React.FC<LudoGameProps> = ({
               </motion.button>
             ) : (
               <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-white/5 flex items-center justify-center border border-white/10">
-                 <div className="grid grid-cols-3 grid-rows-3 gap-0.5 p-1 w-full h-full opacity-20">
-                    {renderDiceDots(diceValue)}
-                  </div>
+                <div className="grid grid-cols-3 grid-rows-3 gap-0.5 p-1 w-full h-full opacity-20">
+                  {renderDiceDots(diceValue)}
+                </div>
               </div>
             )}
           </div>
@@ -1485,7 +1485,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   }, [activePlayers, removedPlayers, turn, roomData, userColor, photoURL, displayName, playerCount, mode, playerMessages, winner, turnTimer, rollDice, isRolling, gameState, diceValue, renderDiceDots]);
 
   return (
-    <LudoGameUI 
+    <LudoGameUI
       {...{
         mode, amount, userCoins, userColor, playerCount, displayName, photoURL,
         isSfxEnabled, setIsSfxEnabled, isVsAI, isMultiplayer, t, onExit,

@@ -33,8 +33,8 @@ export const handleAIAction = (params: {
     return;
   }
 
-  // Skip if dice is currently rolling (engine will trigger 'moving' state after)
-  if (isRolling) return;
+  // Skip if dice is currently rolling or during transitions
+  if (isRolling || isTransitioning) return;
 
   // Unique key for this specific state - prevents duplicate timers
   // Rolling phase: key WITHOUT diceValue so animation frames don't trigger new rolls

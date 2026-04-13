@@ -177,21 +177,7 @@ export const LudoGameUI: React.FC<LudoGameUIProps> = React.memo(({
             {isSfxEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
           </motion.button>
 
-          {/* Chat button - only for online multiplayer modes */}
-          {(mode === 'GLOBAL ARENA' || mode === 'FRIENDS CLUB') && (
-            <div className="flex items-center gap-2">
-              <motion.button
-                whileTap={{ scale: 0.9 }}
-                onClick={() => setIsChatOpen(true)}
-                className="p-2 rounded-xl bg-white/5 text-zinc-400 hover:text-white transition-colors relative"
-              >
-                <MessageCircle size={20} />
-                {messages.length > 0 && (
-                  <div className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full ring-2 ring-black" />
-                )}
-              </motion.button>
-            </div>
-          )}
+
 
           <div className="hidden sm:flex flex-col items-end">
             <span className="text-[8px] font-black text-zinc-500 uppercase tracking-widest">Match ID</span>
@@ -338,7 +324,7 @@ export const LudoGameUI: React.FC<LudoGameUIProps> = React.memo(({
       {(mode === 'GLOBAL ARENA' || mode === 'FRIENDS CLUB') && (
         <button
           onClick={() => setIsChatOpen(true)}
-          className="fixed bottom-24 right-4 w-12 h-12 bg-zinc-900/90 backdrop-blur-md border-2 border-white/20 rounded-full flex items-center justify-center shadow-2xl z-40 hover:scale-110 active:scale-95 transition-transform"
+          className="fixed bottom-6 right-4 w-12 h-12 bg-zinc-900/90 backdrop-blur-md border-2 border-white/20 rounded-full flex items-center justify-center shadow-2xl z-40 hover:scale-110 active:scale-95 transition-transform"
         >
           <MessageCircle size={20} className="text-white" />
           {messages.length > 0 && (

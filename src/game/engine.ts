@@ -258,6 +258,7 @@ export const rollDice = (params: {
   setIsRolling: React.Dispatch<React.SetStateAction<boolean>>,
   gameSpeed: string,
   playSfx: (type: any) => void,
+  stopSfx: (type: any) => void,
   setDiceValue: React.Dispatch<React.SetStateAction<number>>,
   tokenPositionsRef: React.MutableRefObject<Record<PlayerColor, number[]>>,
   turn: PlayerColor,
@@ -272,7 +273,7 @@ export const rollDice = (params: {
   isAITurn?: boolean
 }) => {
   const { 
-    isRolling, gameState, winner, vibrate, setIsRolling, gameSpeed, playSfx, 
+    isRolling, gameState, winner, vibrate, setIsRolling, gameSpeed, playSfx, stopSfx, 
     setDiceValue, tokenPositionsRef, turn, getValidMoves, activePlayers, 
     setTurn, setGameState, isMultiplayer, updateRoomState, userColor, moveToken 
   } = params;
@@ -283,18 +284,10 @@ export const rollDice = (params: {
   playSfx('dice');
   setIsRolling(true);
   let count = 0;
-  // Professional style: ~12-15 rolls over ~1 second
-  const maxCount = gameSpeed === 'fast' ? 8 : 12;
+  // Professional style: Snappy and fast feel
+  const maxCount = gameSpeed === 'fast' ? 3 : 5;
   
-  const roll = (lastSoundTime: number = 0) => {
-    const now = Date.now();
-    // Play rolling sound at a controlled rhythmic interval (not every shuffle) to avoid machine-gun effect
-    let newLastSoundTime = lastSoundTime;
-    if (now - lastSoundTime > 80) {
-      playSfx('dice');
-      newLastSoundTime = now;
-    }
-    
+  const roll = () => {
     setDiceValue(Math.floor(Math.random() * 6) + 1);
     count++;
     
@@ -302,7 +295,7 @@ export const rollDice = (params: {
       // Ease-out timing: start fast, end slow
       const baseDelay = gameSpeed === 'fast' ? 30 : 50;
       const delay = baseDelay + (Math.pow(count, 1.5) * (gameSpeed === 'fast' ? 4 : 7));
-      setTimeout(() => roll(newLastSoundTime), delay);
+      setTimeout(roll, delay);
     } else {
       const finalValue = Math.floor(Math.random() * 6) + 1;
       setDiceValue(finalValue);
@@ -310,6 +303,7 @@ export const rollDice = (params: {
       // Small delay before stopping the rolling state to allow the last animation frame to settle
       setTimeout(() => {
         setIsRolling(false);
+        stopSfx('dice'); // MUST STOP EXACTLY HERE matching user required timing
         vibrate(30); // Final stop vibration
         
         const currentPositions = tokenPositionsRef.current[turn];
@@ -524,16 +518,23 @@ export const onTokenClick = (params: {
   tokenPositions: Record<PlayerColor, number[]>,
   mode: string,
   userColor: PlayerColor,
-  moveToken: any
+  moveToken: any,
+  isTransitioning?: boolean
 }) => {
   const {
     color, tokenIdx, turn, gameState, getValidMoves, diceValue,
-    tokenPositions, mode, userColor, moveToken
+    tokenPositions, mode, userColor, moveToken, isTransitioning
   } = params;
+
+  // Block clicks during turn transitions
+  if (isTransitioning) return;
 
   const isCurrentTurn = turn === color && gameState === 'moving';
   const isValid = isCurrentTurn && getValidMoves(color, diceValue, tokenPositions[color]).includes(tokenIdx);
-  const isOfflineMode = isLocalPlay || mode === 'VS AI' || mode.toLowerCase().includes('ai');
+  
+  // Standardize offline mode detection
+  const isOfflineMode = mode === 'LOCAL PLAY' || mode.toLowerCase().includes('local') || mode === 'VS AI' || mode.toLowerCase().includes('ai');
+
   // Allow processing if move is valid and it's either the local user's color or an offline control mode
   if (isValid && (color === userColor || isOfflineMode)) {
     moveToken(color, tokenIdx, diceValue);

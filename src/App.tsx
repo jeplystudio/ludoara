@@ -617,30 +617,29 @@ function App() {
   }, [user]);
 
   useEffect(() => {
-    if (!user || user.isAnonymous) {
-      const guestData = {
-        id: user?.uid || localStorage.getItem('ludoara_guest_id'),
-        coins: userCoins,
-        diamonds: userDiamonds,
-        name: userName,
-        displayName: userName,
-        photoURL: userPhoto,
-        customAvatar: userPhoto,
-        language,
-        isMusicEnabled,
-        isSfxEnabled,
-        isVibrationEnabled,
-        gameSpeed,
-        tokenStyle,
-        userColor,
-        dailySpinCount,
-        lastSpinDate,
-        checkinStreak,
-        lastCheckinDate
-      };
-      localStorage.setItem('ludoara_guest_data', JSON.stringify(guestData));
-      if (user?.uid) localStorage.setItem('ludoara_guest_id', user.uid);
-    }
+    // ALWAYS save to local storage for persistence across restarts (for both guest and logged-in users)
+    const localData = {
+      id: user?.uid || localStorage.getItem('ludoara_guest_id'),
+      coins: userCoins,
+      diamonds: userDiamonds,
+      name: userName,
+      displayName: userName,
+      photoURL: userPhoto,
+      customAvatar: userPhoto,
+      language,
+      isMusicEnabled,
+      isSfxEnabled,
+      isVibrationEnabled,
+      gameSpeed,
+      tokenStyle,
+      userColor,
+      dailySpinCount,
+      lastSpinDate,
+      checkinStreak,
+      lastCheckinDate
+    };
+    localStorage.setItem('ludoara_guest_data', JSON.stringify(localData));
+    if (user?.uid) localStorage.setItem('ludoara_guest_id', user.uid);
   }, [
     user, userCoins, userDiamonds, userName, userPhoto, language,
     isMusicEnabled, isSfxEnabled, isVibrationEnabled, gameSpeed,
